@@ -1,0 +1,18 @@
+# i-Haklab bash Configuration
+# Mirrored from .local/etc/fish/config.fish
+
+# Command not found handler
+command_not_found_handler() {
+    /data/data/com.termux/files/usr/libexec/termux/command-not-found "$1"
+}
+
+# Login session (runs i-Haklab login script)
+if [[ -o login ]]; then
+    bash /data/data/com.termux/files/home/.local/libexec/i-Haklab.login
+fi
+
+# Environment Variables
+source /data/data/com.termux/files/home/.local/etc/i-Haklab/envvariables
+
+# Basic prompt
+PROMPT="%F{green}$USER@i-Haklab%f:%F{blue}%~%f$ "

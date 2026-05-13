@@ -1,0 +1,28 @@
+#!/data/data/com.termux/files/usr/bin/bash
+IFS=$'\n\t'
+trap ctrl_c INT
+source "${HOME}/.local/etc/i-Haklab/variables"
+source "$iHETC/functions"
+localdb="$iHETC/Tools/Readme"
+
+[[ ! -z "$1"  ]] && {
+    if [[ ! -e $localdb/$1.md  ]]; then
+        curl -sSLf "$iHDB/.local/etc/Tools/Readme/$1.md" -o $localdb/$1.md 2>>"$LOGFILE" || {
+            STDERR; exit 1;
+        }
+    fi
+    bat $localdb/$1.md
+}
+#
+# [[ -z "$1" ]] && { echo "[ERROR] Se debe proporcionar un nombre de archivo como argumento." && exit 1;}
+#
+# first_upper=$(echo "$1" | cut -c1 | tr '[:lower:]' '[:upper:]')
+# file_path="$db/$first_upper/$1.md"
+#
+# [[ -f "$file_path" ]] && { bat "$file_path" ;} || {
+#     echo "Tools available with '${first_upper}' :";
+#     find "$db/$first_upper" -maxdepth 1 -type f -print0 | \
+#         while IFS= read -r -d '' entry; do
+#             echo "${entry##*/}"  # Take out just the file name without path
+#         done
+#     }

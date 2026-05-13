@@ -1,0 +1,348 @@
+#!/data/data/com.termux/files/usr/bin/bash
+IFS=$'\n\t'
+trap ctrl_c 2
+
+source ${HOME}/.local/etc/i-Haklab/variables
+source $iHETC/functions
+
+tput civis
+echo -en "\rSetting $1 following i-Haklab instructions ...  \b"
+
+case "$1" in 
+    apache2|phpmyadmin)    
+        USRapache="${PREFIX}/etc/apache2"
+        HOMEapache="${HOME}/.local/etc/apache2"
+		
+        for i in apache2 phpmyadmin; do
+			[[ -d ${HOME}/.local/etc/$i ]] || {
+				mkdir -p ${HOME}/.local/etc/$i;
+			}
+		done
+
+		[[ -e $HOMEapache/httpd.conf ]] || {
+			curl -fsSL $iHDB/.local/etc/apache2/httpd.conf -o $HOMEapache/httpd.conf;
+		}
+		[[ -e $HOMEapache/php_module.conf ]] || {
+			curl -fsSL $iHDB/.local/etc/apache2/php_module.conf -o $HOMEapacheE/php_module.conf;
+		}
+		[[ -e $USRapache/httpd.conf ]] && {
+			rm -rf $USRapache/httpd.conf;
+		}
+		[[ -e ${PREFIX}/etc/phpmyadmin/config.inc.php ]] && {
+			rm -rf ${PREFIX}/etc/phpmyadmin/config.inc.php;
+		}
+        curl -fsSL $iHDB/.local/etc/phpmyadmin/config.inc.php \
+            -o ${HOME}/.local/etc/phpmyadmin/config.inc.php;
+		ln -s $HOMEapache/httpd.conf $USRapache/httpd.conf 2>>$LOGFILE
+        ln -s $HOMEapache/php_module $USRapache/conf.d/php_module.conf 2>>$LOGFILE
+		ln -s ${HOME}/.local/etc/phpmyadmin/config.inc.php ${PREFIX}/etc/phpmyadmin/config.inc.php 2>>$LOGFILE
+        ;; # --->  Nuevo comando 
+
+    bash)
+        [[ -e ${HOME}/.bashrc ]] && { mv ${HOME}/.bashrc ${HOME}/.bashrc.bak; }
+        [[ -e ${HOME}/.local/etc/bash/bashrc ]] || { 
+            curl -fsSL ${iHDB}/.local/etc/bash/bashrc -o ${HOME}/.local/etc/bash/bashrc;
+        }
+        ln -s ${HOME}/.local/etc/bash/bashrc ${HOME}/.bashrc
+        ;;
+
+    clamav)
+        [[ -e ${PREFIX}/clamav/freshclam.conf.sample ]] && {
+          mv ${PREFIX}/clamav/freshclam.conf.sample ${PREFIX}/clamav/freshclam.conf
+        }
+        freshclam 
+        ;; # --->  Nuevo comando 
+
+    fish)
+        [[ -e ${PREFIX}/etc/fish/config.fish ]] && {
+            rm -f ${PREFIX}/etc/fish/config.fish 2>>$LOGFILE
+        }
+        ln -s ${HOME}/.local/etc/fish/config.fish ${PREFIX}/etc/fish/config.fish 2>>$LOGFILE
+        ;; # --->  Nuevo comando 
+
+	gdb)
+        [[ -d $TOOLS/peda ]] && { rm -rf $TOOLS/peda;}
+		git clone --quiet https://github.com/longld/peda.git $TOOLS/peda
+		[[ -e ${HOME}/.gdginit ]] || touch ${HOME}/.gdbinit
+		echo "source $TOOLS/peda/peda.py" > ${HOME}/.gdbinit
+		;; # --->  Nuevo comando 
+
+    @google/gemini-cli)
+        indexFile="${PREFIX}/lib/node_modules/@google/gemini-cli/node_modules/clipboardy/index.js"
+        let ln="$(grep -n "case 'android'" $indexFile | cut -d: -f1)+1"
+        sed -i "${ln}s|===|!==|" $indexFile
+        ;;
+    
+    @qwen-code/qwen-code|@anthropic-ai/claude-code)
+        python3 -m pip --no-color --quiet --no-cache-dir install mistral-vibe 2>>$LOGFILE
+        ;;
+
+    localtunnel)
+        mkdir -p ${PREFIX}/lib/node_modules/localtunnel/node_modules/openurl
+        curl -fsSL ${iHDB}/.local/etc/localtunnel/openurl.js -o \
+            ${PREFIX}/lib/node_modules/localtunnel/node_modules/openurl/openurl.js
+        ;;
+
+    mariadb)
+        root=user="root"
+        chk_dbuser_exist=$(mariadb -u $user -p$pass -e "use mysql;SELECT user FROM user;"|\
+            grep $user|head -n1)
+        if [[ $chk_dbuser_exist != $user ]]; then 
+            mariadbd-safe &
+            mariadb-secure-installation
+            mariadb-install-db 
+        fi
+        mariadb-upgrade
+        ;;
+
+    mvt)
+        v=$(python --version|grep -oE '([0-9]{1}\.)[0-9]{1,2}')
+        yes|"$PREFIX/bin/apt" install python-cryptography python-pycryptodomex >/dev/null 2>$LOGFILE
+        # Define las rutas de los archivos a parchear
+        BASE_PY_PATH="${PREFIX}/lib/python$v/site-packages/mvt/android/modules/adb/base.py"
+        ADB_DEVICE_PY_PATH="${PREFIX}/lib/python$v/site-packages/adb_shell/adb_device.py"
+        # --- Parche 1: Corregir IndentationError en base.py ---
+        curl -fsSL "$iHDB/.local/etc/mvt/base.py" -o $BASE_PY_PATH
+        # --- Parche 2: Corregir el manejo de excepciones de importación de USB en adb_device.py ---
+        sed -i "s/except (ImportError, OSError):/except (ImportError, OSError, Exception):/" "$ADB_DEVICE_PY_PATH"
+        ;;
+
+    n8n)
+        echo """function n8n
+    export DB_TYPE=sqlite 
+    export DB_SQLITE_DATABASE=\$HOME/.n8n/n8n.sqlite
+
+    if ls \$HOME/.pm2/dump.pm2 &> /dev/null 
+        echo -e \"\\e[32m[TIP]\\e[0m Run \\e[32m'pm2 resurrect'\\e[0m to restore previous n8n processes.\" 
+    end
+
+    echo -e \"\\e[33m[TIP]\\e[0m Run \\e[33m'pm2 --help'\\e[0m to set up pm2 to start on boot.\" 
+    echo -e \"\\e[33m[TIP]\\e[0m Run \\e[33m'n8n --help'\\e[0m to see all n8n options.\"
+    echo -e \"\\e[33m[TIP]\\e[0m Run \\e[33m'i-Haklab about n8n'\\e[0m for more details.\" 
+    \$PREFIX/bin/n8n \$argv
+end""" > ${HOME}/.config/fish/functions/n8n.fish
+        chmod +x ${HOME}/.config/fish/functions/n8n.fish
+        ;;
+
+    nano)
+		cat <<- CONF > $HOME/.nanorc
+set linenumbers
+set historylog
+set tabsize 4
+set autoindent
+set mouse
+set titlecolor white,gray
+set statuscolor white,red
+set keycolor white,gray
+set functioncolor green
+set numbercolor white,gray
+set softwrap
+set softwrap
+#set nohelp
+		CONF
+		;; # --->  Nuevo comando 
+
+	neovim)
+		[[ -d ${HOME}/.config/nvim ]] || { mkdir -p ${HOME}/.config/nvim;}
+        curl -fsSL $iHDB/.config/nvim.zip -o ${HOME}/.config/nvim/nvim.zip
+        unzip -qo ${HOME}/.config/nvim/nvim.zip -d ${HOME}/.config/nvim
+        rm -rf ${HOME}/.config/nvim/nvim.zip
+        "$PREFIX/bin/npm" install -g neovim bash-language-server pyright >/dev/null 2>/dev/null
+        pip3 --no-color --quiet --no-cache-dir install neovim
+		yes|pkg i luarocks lua-language-server >/dev/null 2>/dev/null 
+        nvim +x +x
+        ;; # --->  Nuevo comando 
+    open-lovable)
+        jsonFile="${HOME}/.local/share/open-lovable/package.json"
+        BACKUP="${HOME}/.local/share/open-lovable/package.json.bak"
+        DEV_CMD="NEXT_DISABLE_TURBOPACK=1 next dev"
+
+        if [ ! -f "$jsonFile" ]; then
+            echo """scripts\": {
+   \"dev\": \"NEXT_DISABLE_TURBOPACK=1 next dev\",
+   \"build\": \"next build\",
+   \"start\": \"next start\"
+}""" > $jsonFile
+        else
+            chk-pkg jq jq
+            tmp=$(mktemp)
+            cp "$jsonFile" "$BACKUP"
+            
+            jq --arg devcmd "$DEV_CMD" '
+              .scripts = (.scripts // {}) |
+              .scripts.dev = $devcmd
+            ' "$jsonFile" > "$tmp"
+
+            mv "$tmp" "$jsonFile"
+        fi
+        ;;
+	privoxy)
+        if [[ ! -e ${PREFIX}/etc/privoxy/config ]]; then
+            curl -fsSL $iHDB/.local/etc/privoxy/config -o ${PREFIX}/etc/privoxy/config
+        fi
+        grep "127.0.0.1:9050" $PREFIX/etc/privoxy/config || {
+		    echo "forward-socks5 / 127.0.0.1:9050 ." >> $PREFIX/etc/privoxy/config 
+        } 
+        [[ -e ${PREFIX}/etc/privoxy/user.filter ]] || {
+            if [[ -e ${PREFIX}/etc/privoxy/default.filter ]]; then
+                cp ${PREFIX}/etc/privoxy/default.filter ${PREFIX}/etc/privoxy/user.filter
+            else
+                curl -fsSL $iHDB/.local/etc/privoxy/user.filter -o ${PREFIX}/etc/privoxy/user.filter
+            fi
+        }
+        [[ -e ${PREFIX}/etc/privoxy/match-all.action ]] || {
+            if [[ -e ${PREFIX}/etc/privoxy/default.action ]]; then
+                cp ${PREFIX}/etc/privoxy/default.action ${PREFIX}/etc/privoxy/match-all.action
+            else 
+                curl -fsSL $iHDB/.local/etc/privoxy/match-all.action -o ${PREFIX}/etc/privoxy/match-all.action
+            fi 
+        }
+		;; # --->  Nuevo comando 
+
+	proxychains-ng)
+		[[ -e ${PREFIX}/etc/proxychains.conf ]] && {
+			rm -rf ${PREFIX}/etc/proxychains.conf;
+		}
+		[[ -e ${HOME}/.local/etc/proxychains.conf ]] || {
+           curl -fsSL $iHDB/.local/etc/proxychains.conf -o ${HOME}/.local/etc/proxychains.conf;
+		}
+		ln -s ${HOME}/.local/etc/proxychains.conf ${PREFIX}/etc/proxychains.conf 2>>$LOGFILE
+		;; # --->  Nuevo comando 
+
+  python)
+    python3 -m pip --no-color --quiet --no-cache-dir install bpython
+    ;; # --->  Nuevo comando 
+
+  radare2)
+    #[[ -d $HOME/.local/share/radare2 ]] && {
+      r2pm -qU && r2pm -ci r2ghidra-sleigh
+    #} || {
+      r2pm -qUU
+    #}
+    ;; # --->  Nuevo comando 
+
+	tigervnc)
+		[[ -d ${HOME}/.vnc ]] || {
+			mkdir ${HOME}/.vnc;
+		}
+		cat <<- CONF > ~/.vnc/xstartup
+#!/data/data/com.termux/files/usr/bin/sh
+## This file is executed during VNC server
+## startup.
+
+# Launch terminal emulator Aterm.
+# Requires package 'aterm'.
+aterm -geometry 160x48+20+20 -ls &
+
+# Launch Tab Window Manager.
+# Requires package 'xorg-twm'.
+startxfce4
+		CONF
+		;; # --->  Nuevo comando 
+
+	tmux)
+        [[ ! -d "${HOME}/.config/tmux" ]] && { mkdir -p "${HOME}/.config/tmux";}
+        [[ -d ${HOME}/.tmux ]] && { rm -rf ${HOME}/.tmux;}
+
+        curl -fsSL $iHDB/.config/tmux/tmux.conf.zip -o ${TMPDIR}/tmux.conf.zip
+        unzip -qq -o ${TMPDIR}/tmux.conf.zip -d "${HOME}/.config/tmux" && rm "${TMPDIR}/tmux.conf.zip"
+        
+        ln -s -f "${HOME}/.config/tmux/.tmux.conf" 2>>$LOGFILE
+        sed -i "11a set-option -g default-shell ${PREFIX}/bin/fish" "${HOME}/.config/tmux/.tmux.conf"
+        printf "[!] Press Ctrl+b+shift+I to load the tmux settings\n"
+	    ;; # --->  Nuevo comando 
+
+	tor)
+		[[ -e ${PREFIX}/etc/tor/torrc ]] && {
+			rm -rf ${PREFIX}/etc/tor/torrc;
+		} || {
+			mkdir -p ${PREFIX}/etc/tor;
+		}
+		[[ -e ${HOME}/.local/etc/tor/torrc ]] || {
+			mkdir -p ${HOME}/.local/etc/tor;
+                   curl -fsSL $iHDB/.local/etc/tor/torrc -o ${HOME}/.local/etc/tor/torrc;
+		}
+		ln -s ${HOME}/.local/etc/tor/torrc ${PREFIX}/etc/tor/torrc 2>>$LOGFILE
+		;; # --->  Nuevo comando 
+
+	vim)
+		[[ -d ${HOME}/.vim ]] && {
+			rm -rf ${HOME}/.vim
+		}
+		[[ -e ${HOME}/.vimrc ]] && {
+			rm -rf ${HOME}/.vimrc
+		}
+       curl -fsSL $iHDB/.local/etc/i-Haklab/setvim.zip -o ${HOME}/setvim.zip
+		[[ -e ${HOME}/setvim.zip ]] || {
+			STDERR
+		}
+		unzip -qq ${HOME}/setvim.zip -d ${HOME}
+		rm -rf ${HOME}/setvim.zip 
+        python3 -m pip --no-color --quiet --no-cache-dir install jedi 
+        vim +PluginInstall +PlugUpdate +CocInstall +coc-clangd +coc-sh +coc-jedi +x +x +x 2>>$LOGFILE
+		;; # --->  Nuevo comando 
+
+	youtubedr)
+	executable="youtubedr download"
+	cat <<- CONF > ${HOME}/.netrc
+	#!${PREFIX}/bin/bash
+	#
+	machine <extractor> login <login> password <password>
+	#
+	#Follow my example:
+	#
+	#machine youtube login myaccount@gmail.com password my_youtube_password
+	#machine twitch login my_twitch_account_name password my_twitch_password
+	CONF
+	chmod 711 ~/.netrc
+	cat <<- CONF > ${PREFIX}/bin/termux-url-opener
+	#!${PREFIX}/bin/bash
+	#
+	echo "Choose a format :"
+	echo "For audio only press 1"
+	echo "For video 360p press 2"
+	echo "For video 480p press 3"
+	echo "For video 720p press 4"
+	echo "For video 1080p press 5"
+	read option
+	command='-no-mtime -o /data/data/com.termux/files/home/storage/shared/Youtube/%(title)s.%(ext)s -f'
+	if [ "\$option" -eq "1" ]; then
+	echo "\$command 140" > ${HOME}/.config/youtube-dl/config
+	exec $executable "\$1"
+	elif [ "\$option" -eq "2" ]; then
+	echo "\$command \"best[height<=360]\"" > ${HOME}/.config/youtube-dl/config
+	exec $executable "\$1"
+	elif [ "\$option" -eq "3" ]; then
+	echo "\$command \"best[height<=480]\"" > ${HOME}/.config/youtube-dl/config
+	exec $executable "\$1"
+	elif [ "\$option" -eq "4" ]; then
+	echo "\$command \"best[height<=720]\"" > ${HOME}/.config/youtube-dl/config
+	exec $executable "\$1"
+	elif [ "\$option" -eq "5" ]; then
+	echo "\$command \"best[height<=1080]\"" > ${HOME}/.config/youtube-dl/config
+	exec $executable "\$1"
+	fi
+	CONF
+	dos2unix ${PREFIX}/bin/termux-url-opener &>/dev/null
+	chmod 711 ${PREFIX}/bin/termux-url-opener
+	;; # --->  Nuevo comando 
+
+	zsh)
+        mkdir -p ${HOME}/.local/etc/zsh 2>>$LOGFILE
+        curl -fsSL $iHDB/.local/etc/zsh/zshrc -o ${HOME}/.local/etc/zsh/zshrc 2>>$LOGFILE
+	    [[ -e ${HOME}/.zshrc ]] && rm -rf ${HOME}/.zshrc
+	    ln -s ${HOME}/.local/etc/zsh/zshrc ${HOME}/.zshrc 2>>$LOGFILE
+	    mkdir -p ${HOME}/.local/share/zsh/plugins
+	    for p in zsh-autosuggestions zsh-syntax-highlighting; do
+	        [[ -d ${HOME}/.local/share/zsh/plugins/$p ]] || {
+	            git clone --quiet https://github.com/zsh-users/$p \
+	                ${HOME}/.local/share/zsh/plugins/$p
+	        }
+	    done
+	    ;; # --->  Nuevo comando 
+ 
+esac
+
+echo -en "[$G✔$W] DONE.\n"
+echo "[💡] Run 'i-Haklab about $1' to get more information about this tool"
+tput cnorm
