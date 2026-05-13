@@ -1,0 +1,27 @@
+{
+  "control": {
+    "Package": "i-haklab",
+    "Version": "4.3.13",
+    "Architecture": "all",
+    "Maintainer": "Ivam3 y DemonHunter",
+    "Depends": [
+      "zsh, helix, git , wget, boost, boost-headers,  boost-static"
+    ],
+    "Installed-Size": "700",
+    "Homepage": "https://victorh028.github.io/i-Haklab/#",
+    "Description": [
+      "lll"
+    ]
+  },
+  
+  "control_files_dir": "control",
+  "deb_dir": "../",
+  
+  "data_files": {
+    "/data/data/com.termux/files/home/.zshrc": {
+      "source": "home/.zshrc"},
+    "/data/data/com.termux/files/home/.zshenv": {
+      "source": "home/.zshenv"},
+    "/data/data/com.termux/files/home/.config": {
+      "source": "./home/.config"}
+}
